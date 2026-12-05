@@ -1,0 +1,295 @@
+(() => {
+  const catalog = window.GAMES_CATALOG || [];
+  const gamesMap = window.MINI_GAMES || {};
+  const audio = window.MiniAudio;
+
+  // State
+  let activeCategory = 'all';
+  let activeSort = 'popular';
+  let searchQuery = '';
+  let currentGameId = null;
+  let unmountCurrent = null;
+
+  let totalCoins = Number(localStorage.getItem('mini_total_coins') || 0);
+  let favorites = new Set(JSON.parse(localStorage.getItem('mini_favorites') || '[]'));
+
+  // DOM
+  const sidebar = document.getElementById('sidebar');
+  const sidebarToggle = document.getElementById('sidebar-toggle');
+  const brandLink = document.getElementById('brand-link');
+  const searchInput = document.getElementById('search-input');
+  const searchClear = document.getElementById('search-clear');
+  const totalCoinsEl = document.getElementById('total-coins');
+  const soundToggle = document.getElementById('sound-toggle');
+  const soundIconOn = document.getElementById('sound-icon-on');
+  const soundIconOff = document.getElementById('sound-icon-off');
+
+  const catalogView = document.getElementById('catalog-view');
+  const catalogTitle = document.getElementById('catalog-title');
+  const gamesGrid = document.getElementById('games-grid');
+  const emptyState = document.getElementById('empty-state');
+  const resetFiltersBtn = document.getElementById('reset-filters-btn');
+  const navItems = document.querySelectorAll('.nav-item');
+  const sortPills = document.querySelectorAll('#sort-pills .pill');
+
+  const playerView = document.getElementById('player-view');
+  const backToGridBtn = document.getElementById('back-to-grid');
+  const playerCategoryBadge = document.getElementById('player-category-badge');
+  const playerBestBadge = document.getElementById('player-best-badge');
+  const playerStageWrapper = document.getElementById('player-stage-wrapper');
+  const gameStage = document.getElementById('game-stage');
+  const playerTitle = document.getElementById('player-title');
+  const playerControlsHint = document.getElementById('player-controls-hint');
+  const favBtn = document.getElementById('fav-btn');
+  const favHeart = document.getElementById('fav-heart');
+  const restartBtn = document.getElementById('restart-btn');
+  const fullscreenBtn = document.getElementById('fullscreen-btn');
+  const moreGamesStrip = document.getElementById('more-games-strip');
+
+  function syncCoinsUI() {
+    totalCoinsEl.textContent = totalCoins;
+  }
+
+  function syncSoundUI() {
+    const muted = audio.isMuted();
+    soundIconOn.classList.toggle('hidden', muted);
+    soundIconOff.classList.toggle('hidden', !muted);
+  }
+
+  function getBest(id) {
+    return Number(localStorage.getItem(`mini_best_${id}`) || 0);
+  }
+
+  function setBest(id, val) {
+    const cur = getBest(id);
+    const next = Math.max(cur, val);
+    localStorage.setItem(`mini_best_${id}`, String(next));
+    if (currentGameId === id) {
+      playerBestBadge.textContent = `Best: ${next}`;
+      playerBestBadge.classList.toggle('hidden', next <= 0);
+    }
+    return next;
+  }
+
+  function addCoins(n) {
+    if (n <= 0) return;
+    totalCoins += n;
+    localStorage.setItem('mini_total_coins', String(totalCoins));
+    syncCoinsUI();
+  }
+
+  function createGameCard(game) {
+    const card = document.createElement('article');
+    card.className = 'game-card';
+    const best = getBest(game.id);
+    card.innerHTML = `
+      <div class="card-thumb">
+        ${game.thumbSvg}
+        <span class="card-badge-top">${game.badge}</span>
+        <span class="card-rating">★ ${game.rating.toFixed(1)}</span>
+        <div class="card-play-overlay">
+          <div class="play-circle">▶</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="card-title-row">
+          <div class="card-title">${game.title}</div>
+        </div>
+        <div class="card-desc">${game.desc}</div>
+        <div class="card-footer">
+          <span>${game.categoryLabel}</span>
+          <span>${best > 0 ? `Best: ${best}` : 'Play Now →'}</span>
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', () => openGame(game.id));
+    return card;
+  }
+
+  function getFilteredGames() {
+    let list = catalog.filter(g => {
+      if (activeCategory === 'favorites') {
+        if (!favorites.has(g.id)) return false;
+      } else if (activeCategory !== 'all' && g.category !== activeCategory) {
+        return false;
+      }
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        return (
+          g.title.toLowerCase().includes(q) ||
+          g.desc.toLowerCase().includes(q) ||
+          g.categoryLabel.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+
+    if (activeSort === 'popular') {
+      list.sort((a, b) => b.popularity - a.popularity);
+    } else if (activeSort === 'rating') {
+      list.sort((a, b) => b.rating - a.rating);
+    } else if (activeSort === 'new') {
+      list.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.popularity - a.popularity);
+    }
+    return list;
+  }
+
+  function renderCatalog() {
+    const list = getFilteredGames();
+    gamesGrid.innerHTML = '';
+    emptyState.classList.toggle('hidden', list.length > 0);
+    list.forEach(g => gamesGrid.appendChild(createGameCard(g)));
+  }
+
+  function closeGame() {
+    if (unmountCurrent) {
+      unmountCurrent();
+      unmountCurrent = null;
+    }
+    currentGameId = null;
+    gameStage.innerHTML = '';
+    playerView.classList.add('hidden');
+    catalogView.classList.remove('hidden');
+    renderCatalog();
+  }
+
+  function openGame(id) {
+    const meta = catalog.find(g => g.id === id);
+    const mod = gamesMap[id];
+    if (!meta || !mod) return;
+
+    audio.click();
+    if (unmountCurrent) {
+      unmountCurrent();
+      unmountCurrent = null;
+    }
+
+    currentGameId = id;
+    catalogView.classList.add('hidden');
+    playerView.classList.remove('hidden');
+
+    playerTitle.textContent = meta.title;
+    playerControlsHint.textContent = `Controls: ${meta.controls}`;
+    playerCategoryBadge.textContent = meta.categoryLabel;
+
+    const best = getBest(id);
+    playerBestBadge.textContent = `Best: ${best}`;
+    playerBestBadge.classList.toggle('hidden', best <= 0);
+
+    favHeart.textContent = favorites.has(id) ? '❤️' : '🤍';
+
+    gameStage.innerHTML = '';
+    unmountCurrent = mod.mount(gameStage, {
+      audio,
+      addCoins,
+      getBest: () => getBest(id),
+      setBest: (val) => setBest(id, val)
+    });
+
+    // Render "More Mini Games"
+    moreGamesStrip.innerHTML = '';
+    catalog
+      .filter(g => g.id !== id)
+      .slice(0, 4)
+      .forEach(g => moreGamesStrip.appendChild(createGameCard(g)));
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Event Listeners
+  sidebarToggle.addEventListener('click', () => {
+    if (window.innerWidth <= 780) {
+      sidebar.classList.toggle('open-mobile');
+    } else {
+      sidebar.classList.toggle('collapsed');
+    }
+  });
+
+  brandLink.addEventListener('click', (e) => {
+    e.preventDefault();
+    closeGame();
+  });
+
+  navItems.forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.click();
+      navItems.forEach(n => n.classList.remove('active'));
+      btn.classList.add('active');
+      activeCategory = btn.dataset.category;
+      catalogTitle.textContent = btn.querySelector('.nav-label').textContent;
+      if (currentGameId) closeGame();
+      else renderCatalog();
+      sidebar.classList.remove('open-mobile');
+    });
+  });
+
+  sortPills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      audio.click();
+      sortPills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      activeSort = pill.dataset.sort;
+      renderCatalog();
+    });
+  });
+
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value.trim();
+    searchClear.classList.toggle('hidden', !searchQuery);
+    if (currentGameId) closeGame();
+    else renderCatalog();
+  });
+
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchClear.classList.add('hidden');
+    renderCatalog();
+  });
+
+  resetFiltersBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchClear.classList.add('hidden');
+    activeCategory = 'all';
+    navItems.forEach(n => n.classList.toggle('active', n.dataset.category === 'all'));
+    catalogTitle.textContent = 'Mini Games';
+    renderCatalog();
+  });
+
+  soundToggle.addEventListener('click', () => {
+    audio.toggleMute();
+    syncSoundUI();
+  });
+
+  backToGridBtn.addEventListener('click', () => {
+    audio.click();
+    closeGame();
+  });
+
+  favBtn.addEventListener('click', () => {
+    if (!currentGameId) return;
+    audio.click();
+    if (favorites.has(currentGameId)) favorites.delete(currentGameId);
+    else favorites.add(currentGameId);
+    localStorage.setItem('mini_favorites', JSON.stringify([...favorites]));
+    favHeart.textContent = favorites.has(currentGameId) ? '❤️' : '🤍';
+  });
+
+  restartBtn.addEventListener('click', () => {
+    if (currentGameId) openGame(currentGameId);
+  });
+
+  fullscreenBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      playerStageWrapper.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  // Init
+  syncCoinsUI();
+  syncSoundUI();
+  renderCatalog();
+})();
