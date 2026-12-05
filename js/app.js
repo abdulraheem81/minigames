@@ -3,6 +3,7 @@
   const gamesMap = window.MINI_GAMES || {};
   const audio = window.MiniAudio;
   const stats = window.MiniStats;
+  const sdk = window.CrazyMiniSDK;
 
   // State
   let activeCategory = 'all';
@@ -144,6 +145,7 @@
 
   function closeGame() {
     audio.stopMusic();
+    if (sdk) sdk.game.gameplayStop();
     if (unmountCurrent) {
       unmountCurrent();
       unmountCurrent = null;
@@ -170,6 +172,7 @@
     stats.recordPlay(id);
     syncGlobalStatsUI();
     audio.startMusic(id);
+    if (sdk) sdk.game.gameplayStart();
 
     catalogView.classList.add('hidden');
     playerView.classList.remove('hidden');
@@ -199,7 +202,10 @@
         if (currentGameId === id) syncPlayerBadges(id);
         return m;
       },
-      addWin: () => stats.addWin(id),
+      addWin: () => {
+        if (sdk) sdk.game.happytime(gameStage);
+        return stats.addWin(id);
+      },
       getStats: () => stats.getGameStats(id)
     });
 
