@@ -21,6 +21,8 @@
   const searchClear = document.getElementById('search-clear');
   const totalCoinsEl = document.getElementById('total-coins');
   const totalPlaysEl = document.getElementById('total-plays');
+  const musicToggle = document.getElementById('music-toggle');
+  const musicIcon = document.getElementById('music-icon');
   const soundToggle = document.getElementById('sound-toggle');
   const soundIconOn = document.getElementById('sound-icon-on');
   const soundIconOff = document.getElementById('sound-icon-off');
@@ -66,6 +68,11 @@
     const muted = audio.isMuted();
     soundIconOn.classList.toggle('hidden', muted);
     soundIconOff.classList.toggle('hidden', !muted);
+    if (musicIcon) {
+      const mMuted = audio.isMusicMuted();
+      musicIcon.textContent = mMuted ? '🔇' : '🎵';
+      musicIcon.style.opacity = mMuted ? '0.5' : '1';
+    }
   }
 
   function createGameCard(game) {
@@ -136,6 +143,7 @@
   }
 
   function closeGame() {
+    audio.stopMusic();
     if (unmountCurrent) {
       unmountCurrent();
       unmountCurrent = null;
@@ -161,6 +169,7 @@
     currentGameId = id;
     stats.recordPlay(id);
     syncGlobalStatsUI();
+    audio.startMusic(id);
 
     catalogView.classList.add('hidden');
     playerView.classList.remove('hidden');
@@ -268,6 +277,13 @@
     audio.toggleMute();
     syncSoundUI();
   });
+
+  if (musicToggle) {
+    musicToggle.addEventListener('click', () => {
+      audio.toggleMusic();
+      syncSoundUI();
+    });
+  }
 
   backToGridBtn.addEventListener('click', () => {
     audio.click();
