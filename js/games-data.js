@@ -199,5 +199,71 @@ window.GAMES_CATALOG = [
       <circle cx="160" cy="88" r="14" fill="#fde047"/>
       <circle cx="155" cy="85" r="2.5" fill="#111827"/><circle cx="165" cy="85" r="2.5" fill="#111827"/>
     </svg>`
+  },
+  {
+    id: 'mini-golf',
+    title: 'Mini Golf Club',
+    category: 'hyper-casual',
+    categoryLabel: 'Hyper-Casual',
+    rating: 9.3,
+    popularity: 94,
+    isNew: true,
+    badge: 'Sports',
+    controls: 'Click & drag from the golf ball to aim and putt into the cup!',
+    desc: 'Master tricky 5-hole putting courses with sand traps, walls, and moving blockers.',
+    thumbSvg: `<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+      <rect width="320" height="200" fill="#0f172a"/>
+      <rect x="28" y="28" width="264" height="144" rx="16" fill="#15803d" stroke="#92400e" stroke-width="8"/>
+      <circle cx="240" cy="100" r="14" fill="#090d16"/>
+      <line x1="240" y1="100" x2="240" y2="48" stroke="#ef4444" stroke-width="3"/>
+      <polygon points="241,48 265,57 241,66" fill="#ef4444"/>
+      <circle cx="85" cy="100" r="9" fill="#f8fafc"/>
+      <line x1="94" y1="100" x2="175" y2="100" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 5"/>
+    </svg>`
+  },
+  {
+    id: 'mini-caps',
+    title: 'Mini-Caps Arena',
+    category: '2-player',
+    categoryLabel: '2-Player & Battle',
+    rating: 9.2,
+    popularity: 91,
+    isNew: true,
+    badge: 'Arena',
+    controls: 'WASD / Arrows to move, Space to drop bombs & blast rival Mini-Caps!',
+    desc: 'Drop timed bombs, blow up crates, and outsmart rival Mini-Caps in a classic grid arena.',
+    thumbSvg: `<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+      <rect width="320" height="200" fill="#13162b"/>
+      <rect x="44" y="40" width="44" height="44" rx="6" fill="#475569"/>
+      <rect x="232" y="116" width="44" height="44" rx="6" fill="#b45309"/>
+      <circle cx="110" cy="120" r="20" fill="#38bdf8"/>
+      <circle cx="210" cy="80" r="20" fill="#ef4444"/>
+      <circle cx="160" cy="105" r="15" fill="#0f172a" stroke="#ef4444" stroke-width="3"/>
+      <circle cx="166" cy="90" r="5" fill="#fde047"/>
+    </svg>`
+  },
+  {
+    id: 'mini-mine',
+    title: 'Mini Mine',
+    category: 'obby',
+    categoryLabel: 'Obby & Survival',
+    rating: 9.0,
+    popularity: 89,
+    isNew: true,
+    badge: 'Adventure',
+    controls: 'WASD / Arrows to dig & move, Space to swing your pickaxe at slimes!',
+    desc: 'Dig through dirt and rock, mine gold & diamonds, fight slimes, and reach the portal.',
+    thumbSvg: `<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+      <rect width="320" height="200" fill="#0d0b14"/>
+      <rect x="30" y="96" width="52" height="52" rx="6" fill="#78350f"/>
+      <rect x="88" y="96" width="52" height="52" rx="6" fill="#475569"/>
+      <rect x="146" y="96" width="52" height="52" rx="6" fill="#78350f"/>
+      <circle cx="172" cy="122" r="10" fill="#facc15"/>
+      <rect x="204" y="96" width="52" height="52" rx="6" fill="#334155"/>
+      <circle cx="230" cy="122" r="10" fill="#38bdf8"/>
+      <circle cx="114" cy="64" r="18" fill="#38bdf8"/>
+      <path d="M98 56 Q114 38 130 56 Z" fill="#fbbf24"/>
+      <circle cx="268" cy="156" r="16" fill="#a855f7" stroke="#e9d5ff" stroke-width="3"/>
+    </svg>`
   }
 ];
