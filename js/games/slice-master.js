@@ -85,6 +85,7 @@ window.MINI_GAMES['slice-master'] = {
 
     function setupLevel(lvl) {
       level = lvl;
+      api.setMaxLevel(level);
       levelScore = 0;
       state = 'playing';
       modal.classList.add('hidden');

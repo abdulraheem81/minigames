@@ -2,6 +2,7 @@
   const catalog = window.GAMES_CATALOG || [];
   const gamesMap = window.MINI_GAMES || {};
   const audio = window.MiniAudio;
+  const stats = window.MiniStats;
 
   // State
   let activeCategory = 'all';
@@ -10,7 +11,6 @@
   let currentGameId = null;
   let unmountCurrent = null;
 
-  let totalCoins = Number(localStorage.getItem('mini_total_coins') || 0);
   let favorites = new Set(JSON.parse(localStorage.getItem('mini_favorites') || '[]'));
 
   // DOM
@@ -20,6 +20,7 @@
   const searchInput = document.getElementById('search-input');
   const searchClear = document.getElementById('search-clear');
   const totalCoinsEl = document.getElementById('total-coins');
+  const totalPlaysEl = document.getElementById('total-plays');
   const soundToggle = document.getElementById('sound-toggle');
   const soundIconOn = document.getElementById('sound-icon-on');
   const soundIconOff = document.getElementById('sound-icon-off');
@@ -36,6 +37,8 @@
   const backToGridBtn = document.getElementById('back-to-grid');
   const playerCategoryBadge = document.getElementById('player-category-badge');
   const playerBestBadge = document.getElementById('player-best-badge');
+  const playerLevelBadge = document.getElementById('player-level-badge');
+  const playerPlaysBadge = document.getElementById('player-plays-badge');
   const playerStageWrapper = document.getElementById('player-stage-wrapper');
   const gameStage = document.getElementById('game-stage');
   const playerTitle = document.getElementById('player-title');
@@ -46,8 +49,17 @@
   const fullscreenBtn = document.getElementById('fullscreen-btn');
   const moreGamesStrip = document.getElementById('more-games-strip');
 
-  function syncCoinsUI() {
-    totalCoinsEl.textContent = totalCoins;
+  function syncGlobalStatsUI() {
+    totalCoinsEl.textContent = stats.getTotalCoins();
+    if (totalPlaysEl) totalPlaysEl.textContent = stats.getTotalPlays();
+  }
+
+  function syncPlayerBadges(id) {
+    const gs = stats.getGameStats(id);
+    playerBestBadge.textContent = `Best: ${gs.best}`;
+    playerBestBadge.classList.toggle('hidden', gs.best <= 0);
+    if (playerLevelBadge) playerLevelBadge.textContent = `Max Lvl: ${gs.maxLevel}`;
+    if (playerPlaysBadge) playerPlaysBadge.textContent = `Plays: ${gs.plays}`;
   }
 
   function syncSoundUI() {
@@ -56,32 +68,14 @@
     soundIconOff.classList.toggle('hidden', !muted);
   }
 
-  function getBest(id) {
-    return Number(localStorage.getItem(`mini_best_${id}`) || 0);
-  }
-
-  function setBest(id, val) {
-    const cur = getBest(id);
-    const next = Math.max(cur, val);
-    localStorage.setItem(`mini_best_${id}`, String(next));
-    if (currentGameId === id) {
-      playerBestBadge.textContent = `Best: ${next}`;
-      playerBestBadge.classList.toggle('hidden', next <= 0);
-    }
-    return next;
-  }
-
-  function addCoins(n) {
-    if (n <= 0) return;
-    totalCoins += n;
-    localStorage.setItem('mini_total_coins', String(totalCoins));
-    syncCoinsUI();
-  }
-
   function createGameCard(game) {
     const card = document.createElement('article');
     card.className = 'game-card';
-    const best = getBest(game.id);
+    const gs = stats.getGameStats(game.id);
+    const metaRight = gs.best > 0
+      ? `Best: ${gs.best} · Lvl ${gs.maxLevel}`
+      : (gs.plays > 0 ? `Played ${gs.plays}x` : 'Play Now →');
+
     card.innerHTML = `
       <div class="card-thumb">
         ${game.thumbSvg}
@@ -98,7 +92,7 @@
         <div class="card-desc">${game.desc}</div>
         <div class="card-footer">
           <span>${game.categoryLabel}</span>
-          <span>${best > 0 ? `Best: ${best}` : 'Play Now →'}</span>
+          <span>${metaRight}</span>
         </div>
       </div>
     `;
@@ -165,28 +159,41 @@
     }
 
     currentGameId = id;
+    stats.recordPlay(id);
+    syncGlobalStatsUI();
+
     catalogView.classList.add('hidden');
     playerView.classList.remove('hidden');
 
     playerTitle.textContent = meta.title;
     playerControlsHint.textContent = `Controls: ${meta.controls}`;
     playerCategoryBadge.textContent = meta.categoryLabel;
-
-    const best = getBest(id);
-    playerBestBadge.textContent = `Best: ${best}`;
-    playerBestBadge.classList.toggle('hidden', best <= 0);
+    syncPlayerBadges(id);
 
     favHeart.textContent = favorites.has(id) ? '❤️' : '🤍';
 
     gameStage.innerHTML = '';
     unmountCurrent = mod.mount(gameStage, {
       audio,
-      addCoins,
-      getBest: () => getBest(id),
-      setBest: (val) => setBest(id, val)
+      addCoins: (n) => {
+        stats.addCoins(id, n);
+        syncGlobalStatsUI();
+      },
+      getBest: () => stats.getGameStats(id).best,
+      setBest: (val) => {
+        const b = stats.setBest(id, val);
+        if (currentGameId === id) syncPlayerBadges(id);
+        return b;
+      },
+      setMaxLevel: (lvl) => {
+        const m = stats.setMaxLevel(id, lvl);
+        if (currentGameId === id) syncPlayerBadges(id);
+        return m;
+      },
+      addWin: () => stats.addWin(id),
+      getStats: () => stats.getGameStats(id)
     });
 
-    // Render "More Mini Games"
     moreGamesStrip.innerHTML = '';
     catalog
       .filter(g => g.id !== id)
@@ -289,7 +296,7 @@
   });
 
   // Init
-  syncCoinsUI();
+  syncGlobalStatsUI();
   syncSoundUI();
   renderCatalog();
 })();

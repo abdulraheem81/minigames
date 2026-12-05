@@ -49,6 +49,10 @@
     </div>
 
     <div class="topbar-right">
+      <div class="stat-pill" title="Total Games Played" style="color:#a78bfa;">
+        <span>🕹️</span>
+        <span id="total-plays">0</span>
+      </div>
       <div class="stat-pill" title="Total Coins Earned">
         <span class="coin-dot"></span>
         <span id="total-coins">0</span>
@@ -145,6 +149,8 @@
           <div class="player-breadcrumbs">
             <span id="player-category-badge" class="badge"></span>
             <span id="player-best-badge" class="badge badge-gold hidden">Best: 0</span>
+            <span id="player-level-badge" class="badge">Max Lvl: 1</span>
+            <span id="player-plays-badge" class="badge">Plays: 0</span>
           </div>
         </div>
 
@@ -181,6 +187,7 @@
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/stats.js"></script>
   <script src="js/games-data.js"></script>
   <script src="js/games/eggy-car.js"></script>
   <script src="js/games/tiny-fishing.js"></script>

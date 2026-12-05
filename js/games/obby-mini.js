@@ -134,6 +134,7 @@ window.MINI_GAMES['obby-mini'] = {
     function setupRound(r) {
       round = r;
       level = Math.floor((r - 1) / 3) + 1;
+      api.setMaxLevel(level);
       const modes = ['hammers', 'math', 'tiles'];
       challenge = modes[(r - 1) % modes.length];
       timer = challenge === 'math' ? 360 : 500;
