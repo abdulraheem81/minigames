@@ -2,8 +2,9 @@ window.MINI_GAMES = window.MINI_GAMES || {};
 
 window.MINI_GAMES['tiny-fishing'] = {
   mount(container, api) {
+    const expert = api.isExpert();
     container.innerHTML = `
-      <div id="tf-pixi" style="width:100%;height:100%;"></div>
+      <canvas width="960" height="540"></canvas>
       <div class="game-ui-overlay">
         <div class="game-hud">
           <div class="hud-pill" id="tf-coins">Coins: $0</div>
@@ -18,37 +19,16 @@ window.MINI_GAMES['tiny-fishing'] = {
       </div>
     `;
 
-    const mountEl = container.querySelector('#tf-pixi');
+    const canvas = container.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
     const coinsEl = container.querySelector('#tf-coins');
     const depthEl = container.querySelector('#tf-depth');
     const capEl = container.querySelector('#tf-cap');
     const upgDepthBtn = container.querySelector('#tf-upg-depth');
     const upgCapBtn = container.querySelector('#tf-upg-cap');
     const castBtn = container.querySelector('#tf-cast-btn');
-
-    if (!window.PIXI) {
-      mountEl.innerHTML = '<div style="padding:40px;text-align:center;color:#f87171;">PixiJS failed to load.</div>';
-      return () => {};
-    }
-
-    const W = 960, H = 540;
-    const app = new PIXI.Application({
-      width: W,
-      height: H,
-      backgroundColor: 0x0f172a,
-      antialias: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true
-    });
-    app.view.style.width = '100%';
-    app.view.style.height = '100%';
-    mountEl.appendChild(app.view);
-
-    const world = new PIXI.Container();
-    app.stage.addChild(world);
-
-    const WATER_Y = 120;
-    const PX_PER_M = 28;
 
     let coins = 0;
     let maxDepth = 30;
@@ -66,112 +46,38 @@ window.MINI_GAMES['tiny-fishing'] = {
     let caught = [];
     let summaryTimer = 0;
     let lastHaul = 0;
+    let raf = 0;
     const keys = { left: false, right: false };
 
     const FISH_TYPES = [
-      { name: 'Minnow', color: 0x38bdf8, val: 3, r: 14, minD: 3 },
-      { name: 'Clownfish', color: 0xfb923c, val: 6, r: 17, minD: 8 },
-      { name: 'Neon Tetra', color: 0xf472b6, val: 10, r: 18, minD: 16 },
-      { name: 'Puffer', color: 0xa3e635, val: 16, r: 22, minD: 25 },
-      { name: 'Golden Koi', color: 0xfacc15, val: 30, r: 24, minD: 35 }
+      { name: 'Minnow', color: '#38bdf8', val: 3, r: 14, minD: 3 },
+      { name: 'Clownfish', color: '#fb923c', val: 6, r: 17, minD: 8 },
+      { name: 'Neon Tetra', color: '#f472b6', val: 10, r: 18, minD: 16 },
+      { name: 'Puffer', color: '#a3e635', val: 16, r: 22, minD: 25 },
+      { name: 'Golden Koi', color: '#facc15', val: 30, r: 24, minD: 35 }
     ];
 
-    // Static Sky + Sea + Boat
-    const bgGfx = new PIXI.Graphics();
-    world.addChild(bgGfx);
-
-    const fishLayer = new PIXI.Container();
-    world.addChild(fishLayer);
-
-    const lineGfx = new PIXI.Graphics();
-    world.addChild(lineGfx);
-
-    const haulText = new PIXI.Text('', {
-      fontFamily: 'sans-serif',
-      fontSize: 28,
-      fontWeight: 'bold',
-      fill: 0xfacc15,
-      dropShadow: true,
-      dropShadowColor: '#000000',
-      dropShadowDistance: 3
-    });
-    haulText.anchor.set(0.5);
-    haulText.position.set(W / 2, 200);
-    haulText.visible = false;
-    app.stage.addChild(haulText);
-
-    function drawStaticWorld() {
-      bgGfx.clear();
-      // Sky
-      bgGfx.beginFill(0x38bdf8);
-      bgGfx.drawRect(0, 0, W, WATER_Y);
-      bgGfx.endFill();
-
-      // Layered Ocean
-      const totalH = (maxDepth + 35) * PX_PER_M;
-      bgGfx.beginFill(0x0284c7);
-      bgGfx.drawRect(0, WATER_Y, W, totalH * 0.35);
-      bgGfx.endFill();
-      bgGfx.beginFill(0x0369a1);
-      bgGfx.drawRect(0, WATER_Y + totalH * 0.35, W, totalH * 0.35);
-      bgGfx.endFill();
-      bgGfx.beginFill(0x090d1e);
-      bgGfx.drawRect(0, WATER_Y + totalH * 0.7, W, totalH * 0.35);
-      bgGfx.endFill();
-
-      // Boat & Fisherman
-      bgGfx.beginFill(0xb45309);
-      bgGfx.drawPolygon([
-        W / 2 - 54, WATER_Y - 10,
-        W / 2 + 54, WATER_Y - 10,
-        W / 2 + 38, WATER_Y + 14,
-        W / 2 - 38, WATER_Y + 14
-      ]);
-      bgGfx.endFill();
-
-      bgGfx.beginFill(0xfde68a);
-      bgGfx.drawCircle(W / 2 - 10, WATER_Y - 26, 11);
-      bgGfx.endFill();
-
-      bgGfx.lineStyle(4, 0x78350f);
-      bgGfx.moveTo(W / 2 + 4, WATER_Y - 14);
-      bgGfx.lineTo(W / 2 + 42, WATER_Y - 36);
-      bgGfx.lineStyle(0);
-    }
-
-    function createFishGraphic(type) {
-      const g = new PIXI.Graphics();
-      g.beginFill(type.color);
-      g.drawEllipse(0, 0, type.r, type.r * 0.56);
-      g.drawPolygon([-type.r + 2, 0, -type.r - 10, -8, -type.r - 10, 8]);
-      g.endFill();
-      g.beginFill(0x0f172a);
-      g.drawCircle(type.r * 0.45, -2, 2.5);
-      g.endFill();
-      return g;
-    }
-
     function spawnFishes() {
-      fishLayer.removeChildren();
       fishes = [];
       const count = Math.floor(maxDepth * 1.4);
+      const speedMult = expert ? 1.55 : 1.0;
       for (let i = 0; i < count; i++) {
         const d = 4 + Math.random() * (maxDepth + 12);
         const eligible = FISH_TYPES.filter(t => d >= t.minD);
         const type = eligible[Math.floor(Math.random() * eligible.length)];
-        const gfx = createFishGraphic(type);
-        const x = 60 + Math.random() * (W - 120);
-        const vx = (Math.random() < 0.5 ? -1 : 1) * (1.0 + Math.random() * 1.6);
-        gfx.position.set(x, WATER_Y + d * PX_PER_M);
-        gfx.scale.x = vx < 0 ? -1 : 1;
-        fishLayer.addChild(gfx);
-        fishes.push({ x, depth: d, vx, type, caught: false, gfx });
+        fishes.push({
+          x: 60 + Math.random() * (W - 120),
+          depth: d,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (1.0 + Math.random() * 1.6) * speedMult,
+          type,
+          caught: false
+        });
       }
     }
 
     function updateHud() {
       coinsEl.textContent = `Coins: $${coins}`;
-      depthEl.textContent = `Depth: ${Math.floor(hookDepth)}m / ${maxDepth}m`;
+      depthEl.textContent = `Lvl ${level} · ${Math.floor(hookDepth)}m / ${maxDepth}m`;
       capEl.textContent = `Hook: ${caught.length} / ${maxCap}`;
       upgDepthBtn.textContent = `+Depth ($${depthCost})`;
       upgCapBtn.textContent = `+Capacity ($${capCost})`;
@@ -183,12 +89,10 @@ window.MINI_GAMES['tiny-fishing'] = {
     function startCast() {
       if (state !== 'idle') return;
       api.audio.jump();
-      haulText.visible = false;
       hookDepth = 0;
       hookX = W / 2;
       targetX = W / 2;
       caught = [];
-      drawStaticWorld();
       spawnFishes();
       state = 'sinking';
       updateHud();
@@ -202,7 +106,6 @@ window.MINI_GAMES['tiny-fishing'] = {
         api.setMaxLevel(level);
         depthCost = Math.round(depthCost * 1.6);
         api.audio.win();
-        drawStaticWorld();
         updateHud();
       } else {
         api.audio.hit();
@@ -224,17 +127,15 @@ window.MINI_GAMES['tiny-fishing'] = {
     castBtn.addEventListener('click', startCast);
 
     function onMouseMove(e) {
-      const rect = app.view.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       targetX = ((e.clientX - rect.left) / rect.width) * W;
     }
     function onTouchMove(e) {
       if (!e.touches[0]) return;
-      const rect = app.view.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       targetX = ((e.touches[0].clientX - rect.left) / rect.width) * W;
     }
-    function onCanvasClick() {
-      if (state === 'idle') startCast();
-    }
+    function onCanvasClick() { if (state === 'idle') startCast(); }
     function onKeyDown(e) {
       if (e.code === 'Space' && state === 'idle') { e.preventDefault(); startCast(); }
       if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
@@ -245,13 +146,16 @@ window.MINI_GAMES['tiny-fishing'] = {
       if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
     }
 
-    app.view.addEventListener('mousemove', onMouseMove);
-    app.view.addEventListener('touchmove', onTouchMove, { passive: true });
-    app.view.addEventListener('click', onCanvasClick);
+    canvas.addEventListener('mousemove', onMouseMove);
+    canvas.addEventListener('touchmove', onTouchMove, { passive: true });
+    canvas.addEventListener('click', onCanvasClick);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    app.ticker.add(() => {
+    const PX_PER_M = 28;
+    const WATER_Y = 120;
+
+    function update() {
       if (keys.left) targetX -= 9;
       if (keys.right) targetX += 9;
       targetX = Math.max(40, Math.min(W - 40, targetX));
@@ -259,19 +163,15 @@ window.MINI_GAMES['tiny-fishing'] = {
       fishes.forEach(f => {
         if (f.caught) return;
         f.x += f.vx;
-        if (f.x < 40 || f.x > W - 40) {
-          f.vx *= -1;
-          f.gfx.scale.x = f.vx < 0 ? -1 : 1;
-        }
-        f.gfx.x = f.x;
+        if (f.x < 40 || f.x > W - 40) f.vx *= -1;
       });
 
       if (state === 'sinking') {
-        hookDepth += 0.34;
+        hookDepth += expert ? 0.42 : 0.34;
         hookX += (targetX - hookX) * 0.14;
         if (hookDepth >= maxDepth) state = 'reeling';
       } else if (state === 'reeling') {
-        hookDepth -= 0.24;
+        hookDepth -= expert ? 0.30 : 0.24;
         hookX += (targetX - hookX) * 0.22;
 
         if (caught.length < maxCap) {
@@ -297,48 +197,122 @@ window.MINI_GAMES['tiny-fishing'] = {
             api.setBest(coins);
             api.addWin();
             api.audio.win();
-            haulText.text = `+$${lastHaul} Haul!`;
-            haulText.visible = true;
           }
           state = 'summary';
-          summaryTimer = 75;
+          summaryTimer = 80;
         }
       } else if (state === 'summary') {
         summaryTimer--;
-        if (summaryTimer <= 0) {
-          haulText.visible = false;
-          state = 'idle';
-        }
+        if (summaryTimer <= 0) state = 'idle';
       }
 
-      const hookY = WATER_Y + hookDepth * PX_PER_M;
-      caught.forEach((f, idx) => {
-        f.gfx.position.set(hookX, hookY + 14 + idx * 18);
-      });
-
-      lineGfx.clear();
-      lineGfx.lineStyle(2, 0xe2e8f0);
-      lineGfx.moveTo(W / 2 + 42, WATER_Y - 36);
-      lineGfx.lineTo(hookX, hookY);
-      lineGfx.lineStyle(3, 0xf8fafc);
-      lineGfx.arc(hookX - 5, hookY + 6, 6, 0, Math.PI);
-
-      const desiredCam = Math.max(0, hookY - H * 0.55);
+      const hookWorldY = WATER_Y + hookDepth * PX_PER_M;
+      const desiredCam = Math.max(0, hookWorldY - H * 0.55);
       camY += (desiredCam - camY) * 0.14;
-      world.y = -camY;
       updateHud();
-    });
+    }
 
-    drawStaticWorld();
+    function drawFish(x, y, dir, type) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(dir < 0 ? -1 : 1, 1);
+      ctx.fillStyle = type.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, type.r, type.r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-type.r + 2, 0);
+      ctx.lineTo(-type.r - 10, -8);
+      ctx.lineTo(-type.r - 10, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(type.r * 0.45, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(0, -camY);
+
+      const sky = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, WATER_Y);
+
+      const sea = ctx.createLinearGradient(0, WATER_Y, 0, WATER_Y + (maxDepth + 20) * PX_PER_M);
+      sea.addColorStop(0, '#0284c7');
+      sea.addColorStop(0.5, '#0369a1');
+      sea.addColorStop(1, '#090d1e');
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, WATER_Y, W, (maxDepth + 30) * PX_PER_M);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.font = 'bold 13px sans-serif';
+      for (let m = 10; m <= maxDepth + 10; m += 10) {
+        const y = WATER_Y + m * PX_PER_M;
+        ctx.fillRect(0, y, W, 1);
+        ctx.fillText(`${m}m`, 14, y - 6);
+      }
+
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 54, WATER_Y - 10);
+      ctx.lineTo(W / 2 + 54, WATER_Y - 10);
+      ctx.lineTo(W / 2 + 38, WATER_Y + 14);
+      ctx.lineTo(W / 2 - 38, WATER_Y + 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(W / 2 - 10, WATER_Y - 26, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(W / 2 + 4, WATER_Y - 14); ctx.lineTo(W / 2 + 42, WATER_Y - 36); ctx.stroke();
+
+      const hookY = WATER_Y + hookDepth * PX_PER_M;
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(W / 2 + 42, WATER_Y - 36); ctx.lineTo(hookX, hookY); ctx.stroke();
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(hookX - 5, hookY + 6, 6, 0, Math.PI); ctx.stroke();
+
+      for (const f of fishes) {
+        if (f.caught) continue;
+        drawFish(f.x, WATER_Y + f.depth * PX_PER_M, f.vx, f.type);
+      }
+      caught.forEach((f, idx) => drawFish(hookX, hookY + 14 + idx * 18, 1, f.type));
+
+      ctx.restore();
+
+      if (state === 'summary' && lastHaul > 0) {
+        ctx.fillStyle = 'rgba(12,13,20,0.75)';
+        ctx.beginPath(); ctx.roundRect(W / 2 - 140, 180, 280, 70, 14); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`+$${lastHaul} Haul!`, W / 2, 224);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      raf = requestAnimationFrame(loop);
+    }
+
     updateHud();
+    loop();
 
     return () => {
-      app.view.removeEventListener('mousemove', onMouseMove);
-      app.view.removeEventListener('touchmove', onTouchMove);
-      app.view.removeEventListener('click', onCanvasClick);
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener('mousemove', onMouseMove);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('click', onCanvasClick);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      app.destroy(true, { children: true, texture: true, baseTexture: true });
     };
   }
 };

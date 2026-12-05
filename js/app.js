@@ -11,6 +11,7 @@
   let searchQuery = '';
   let currentGameId = null;
   let unmountCurrent = null;
+  let currentDifficulty = localStorage.getItem('mini_difficulty') || 'simple';
 
   let favorites = new Set(JSON.parse(localStorage.getItem('mini_favorites') || '[]'));
 
@@ -47,6 +48,7 @@
   const playerTitle = document.getElementById('player-title');
   const playerControlsHint = document.getElementById('player-controls-hint');
   const favBtn = document.getElementById('fav-btn');
+  const difficultyBtn = document.getElementById('difficulty-btn');
   const favHeart = document.getElementById('fav-heart');
   const restartBtn = document.getElementById('restart-btn');
   const fullscreenBtn = document.getElementById('fullscreen-btn');
@@ -187,8 +189,11 @@
     gameStage.innerHTML = '';
     unmountCurrent = mod.mount(gameStage, {
       audio,
+      difficulty: currentDifficulty,
+      isExpert: () => currentDifficulty === 'expert',
       addCoins: (n) => {
-        stats.addCoins(id, n);
+        const mult = currentDifficulty === 'expert' ? 2 : 1;
+        stats.addCoins(id, n * mult);
         syncGlobalStatsUI();
       },
       getBest: () => stats.getGameStats(id).best,
@@ -296,6 +301,24 @@
     closeGame();
   });
 
+  function syncDifficultyUI() {
+    if (!difficultyBtn) return;
+    const expert = currentDifficulty === 'expert';
+    difficultyBtn.textContent = expert ? '🔥 Mode: Expert (2x)' : '🟢 Mode: Simple';
+    difficultyBtn.style.borderColor = expert ? '#ef4444' : '';
+    difficultyBtn.style.color = expert ? '#fca5a5' : '';
+  }
+
+  if (difficultyBtn) {
+    difficultyBtn.addEventListener('click', () => {
+      audio.click();
+      currentDifficulty = currentDifficulty === 'simple' ? 'expert' : 'simple';
+      localStorage.setItem('mini_difficulty', currentDifficulty);
+      syncDifficultyUI();
+      if (currentGameId) openGame(currentGameId);
+    });
+  }
+
   favBtn.addEventListener('click', () => {
     if (!currentGameId) return;
     audio.click();
@@ -320,5 +343,6 @@
   // Init
   syncGlobalStatsUI();
   syncSoundUI();
+  syncDifficultyUI();
   renderCatalog();
 })();
